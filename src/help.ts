@@ -397,6 +397,7 @@ Headers:     --idempotency-key --explain default|full|minimal --schema 2
              --cache-control no-cache|no-store
 Only a delivered email is billed; misses, conflicts, catch-alls and provider_timeout are not.
 result.status provider_timeout bills 0 and exits 7 — retry with a larger --max-wait-ms (not not_found).
+The HTTP client aborts after 45s (max_wait_ms plus server pre-call and post-call work).
 See usage.credits.spent.
 `;
 		case "email.verify":

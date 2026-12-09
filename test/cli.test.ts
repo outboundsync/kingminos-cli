@@ -331,7 +331,7 @@ describe("runCli", () => {
 	});
 
 	it("sends max_wait_ms and attaches an HTTP abort signal for person email", async () => {
-		assert.equal(PERSON_EMAIL_HTTP_TIMEOUT_MS, 35_000);
+		assert.equal(PERSON_EMAIL_HTTP_TIMEOUT_MS, 45_000);
 		let sawAbortSignal = false;
 		const fetchImpl: typeof fetch = async (url, init) => {
 			sawAbortSignal = init?.signal !== undefined && init.signal !== null;

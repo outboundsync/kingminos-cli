@@ -4,8 +4,11 @@ import { EXIT, type ExitCode } from "./const";
 export const PERSON_EMAIL_MAX_WAIT_MS_MIN = 5000;
 export const PERSON_EMAIL_MAX_WAIT_MS_MAX = 30000;
 
-/** Client HTTP timeout: above the API max_wait_ms window plus network slack. */
-export const PERSON_EMAIL_HTTP_TIMEOUT_MS = 35_000;
+/**
+ * Client HTTP timeout: max_wait_ms (up to 30s) starts after pre-call D1 (~4–5s measured)
+ * and post-processing adds more — a 35s client abort can cut off real 200 responses.
+ */
+export const PERSON_EMAIL_HTTP_TIMEOUT_MS = 45_000;
 
 export function personEmailHttpTimeoutMs(): number {
 	return PERSON_EMAIL_HTTP_TIMEOUT_MS;

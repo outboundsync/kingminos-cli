@@ -7,7 +7,9 @@ import {
 	formatDecisionNotes,
 	formatHumanResponseExtras,
 	formatOptionsHints,
+	formatPersonEmailStatusHint,
 	formatQualityFlagsWarning,
+	PERSON_EMAIL_HTTP_TIMEOUT_MS,
 	runCli,
 	stripSafeToWrite,
 } from "../dist/kingminos.js";
@@ -136,6 +138,18 @@ describe("formatHumanResponseExtras", () => {
 		assert.match(text, /Agent: Present options/);
 		assert.match(text, /Next:/);
 		assert.match(text, /\/v1\/person\/b2b-social/);
+	});
+});
+
+describe("formatPersonEmailStatusHint", () => {
+	it("hints on provider_timeout", () => {
+		const text = formatPersonEmailStatusHint({ result: { status: "provider_timeout" } });
+		assert.match(text, /--max-wait-ms/);
+		assert.match(text, /not the same as not_found/);
+	});
+
+	it("prints nothing for not_found", () => {
+		assert.equal(formatPersonEmailStatusHint({ result: { status: "not_found" } }), "");
 	});
 });
 
@@ -269,6 +283,87 @@ describe("runCli", () => {
 		assert.match(result.stdout, /~3.2 credits/);
 		assert.match(result.stdout, /Agent: Show options/);
 		assert.match(result.stdout, /Next:/);
+	});
+
+	it("exits 0 on person.email not_found and 7 on provider_timeout", async () => {
+		const miss = await run({
+			argv: [
+				"person",
+				"email",
+				"--first-name",
+				"Ada",
+				"--last-name",
+				"Lovelace",
+				"--company-domain",
+				"example.com",
+			],
+			body: {
+				ok: true,
+				answer: { confidence: null },
+				result: { status: "not_found", email: null },
+				usage: { credits: { spent: 0 } },
+			},
+		});
+		assert.equal(miss.code, EXIT.ok);
+		assert.doesNotMatch(miss.stdout, /provider_timeout:/);
+
+		const timedOut = await run({
+			argv: [
+				"person",
+				"email",
+				"--first-name",
+				"Ada",
+				"--last-name",
+				"Lovelace",
+				"--company-domain",
+				"example.com",
+			],
+			body: {
+				ok: true,
+				answer: { confidence: null },
+				result: { status: "provider_timeout", email: null },
+				usage: { credits: { spent: 0 } },
+			},
+		});
+		assert.equal(timedOut.code, EXIT.providerTimeout);
+		assert.match(timedOut.stdout, /provider_timeout:/);
+		assert.match(timedOut.stdout, /--max-wait-ms/);
+	});
+
+	it("sends max_wait_ms and attaches an HTTP abort signal for person email", async () => {
+		assert.equal(PERSON_EMAIL_HTTP_TIMEOUT_MS, 45_000);
+		let sawAbortSignal = false;
+		const fetchImpl: typeof fetch = async (url, init) => {
+			sawAbortSignal = init?.signal !== undefined && init.signal !== null;
+			calls.push({
+				url: String(url),
+				method: init?.method,
+				headers: init?.headers,
+				body: init?.body ? JSON.parse(String(init.body)) : undefined,
+			});
+			return jsonResponse(200, { ok: true, usage: { credits: { spent: 0 } } });
+		};
+		const calls: MockCall[] = [];
+		const result = await run({
+			argv: [
+				"person",
+				"email",
+				"--first-name",
+				"Ada",
+				"--last-name",
+				"Lovelace",
+				"--company-domain",
+				"example.com",
+				"--max-wait-ms",
+				"15000",
+			],
+			fetchImpl,
+			calls,
+		});
+		assert.equal(result.code, EXIT.ok);
+		assert.equal(sawAbortSignal, true);
+		assert.equal(calls[0]?.body?.max_wait_ms, 15000);
+		assert.match(String(result.calls[0]?.url), /\/v1\/person\/email$/);
 	});
 
 	it("prints Next: hints in human mode", async () => {

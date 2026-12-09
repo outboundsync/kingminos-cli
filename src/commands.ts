@@ -2,6 +2,7 @@ import { isByokProvider } from "./const";
 import type { Command, FlagMap } from "./parse";
 import { flagBool, flagString } from "./parse";
 import { applyPriority, parsePriority } from "./priority";
+import { PERSON_EMAIL_MAX_WAIT_MS_MAX, PERSON_EMAIL_MAX_WAIT_MS_MIN } from "./person-email";
 import { assertNever, UsageError } from "./usage";
 
 export interface BuiltRequest {
@@ -401,6 +402,14 @@ function personEmailBody(flags: FlagMap, loader: BodyLoader): Record<string, unk
 	assignString(body, "last_name", flags, "last-name");
 	assignString(body, "company_domain", flags, "company-domain");
 	assignString(body, "linkedin_url", flags, "linkedin-url");
+	assignInteger(
+		body,
+		"max_wait_ms",
+		flags,
+		"max-wait-ms",
+		PERSON_EMAIL_MAX_WAIT_MS_MIN,
+		PERSON_EMAIL_MAX_WAIT_MS_MAX,
+	);
 	if (flagBool(flags, "skip-cache")) {
 		body.skip_cache = true;
 	}

@@ -7,6 +7,8 @@ export interface ApiRequest {
 	token?: string;
 	headers?: Record<string, string>;
 	body?: unknown;
+	/** Abort the request after this many milliseconds (Node 20+ AbortSignal.timeout). */
+	timeoutMs?: number;
 }
 
 export interface ApiResponse {
@@ -30,6 +32,7 @@ export async function apiRequest(input: ApiRequest): Promise<ApiResponse> {
 		method: input.method,
 		headers,
 		body,
+		...(input.timeoutMs !== undefined ? { signal: AbortSignal.timeout(input.timeoutMs) } : {}),
 	});
 	return {
 		status: response.status,

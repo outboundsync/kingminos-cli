@@ -385,6 +385,7 @@ Requires tenant Bearer (--token or ${TOKEN_ENV}).
 
 Body fields: --first-name --last-name --company-domain (the name route)
              and/or --linkedin-url (the LinkedIn route); at least one route
+             --max-wait-ms 5000-30000 (vendor-call window; path defaults 12000/15000)
              --path speed|balance|accuracy|coverage
              --priority speed|balance|accuracy|coverage
              --routing <json> (only / ignore)
@@ -394,7 +395,9 @@ Body fields: --first-name --last-name --company-domain (the name route)
 Headers:     --idempotency-key --explain default|full|minimal --schema 2
              --max-provider-credits <n> --cache bypass
              --cache-control no-cache|no-store
-Only a delivered email is billed; misses, conflicts and catch-alls are not.
+Only a delivered email is billed; misses, conflicts, catch-alls and provider_timeout are not.
+result.status provider_timeout bills 0 and exits 7 — retry with a larger --max-wait-ms (not not_found).
+The HTTP client aborts after 45s (max_wait_ms plus server pre-call and post-call work).
 See usage.credits.spent.
 `;
 		case "email.verify":

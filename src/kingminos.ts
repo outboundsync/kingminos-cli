@@ -14,6 +14,7 @@ import {
 	parseArgv,
 	resolveCommand,
 } from "./parse";
+import { personEmailCapabilityExitCode, personEmailHttpTimeoutMs } from "./person-email";
 import { formatPricingTable } from "./pricing";
 import { applyPriority, formatHumanResponseExtras, parsePriority } from "./priority";
 import { UsageError } from "./usage";
@@ -35,6 +36,12 @@ export {
 	formatQualityFlagsWarning,
 } from "./priority";
 export { stripSafeToWrite } from "./sanitize";
+export {
+	formatPersonEmailStatusHint,
+	PERSON_EMAIL_HTTP_TIMEOUT_MS,
+	personEmailCapabilityExitCode,
+	personEmailHttpTimeoutMs,
+} from "./person-email";
 
 export interface CliIo {
 	argv: string[];
@@ -98,6 +105,7 @@ async function runCliUnsafe(io: CliIo): Promise<number> {
 		token,
 		headers: request.headers,
 		body: request.body,
+		timeoutMs: command.name === "person.email" ? personEmailHttpTimeoutMs() : undefined,
 	});
 	const formatted = formatBody(response.text, response.contentType);
 	const secrets = collectSecrets(io, parsed.flags);
@@ -113,11 +121,11 @@ async function runCliUnsafe(io: CliIo): Promise<number> {
 		}
 	}
 	io.stdout(redact(formatted, secrets));
+	const parsedBody = parseJson(response.text);
 	if (!asJson) {
-		const parsedBody = parseJson(response.text);
 		io.stdout(redact(formatHumanResponseExtras(parsedBody), secrets));
 	}
-	return EXIT.ok;
+	return capabilityExitCode(command, parsedBody);
 }
 
 function writeHttpError(
@@ -192,6 +200,8 @@ async function runBatch(
 			token,
 			headers: request.headers,
 			body: request.body,
+			timeoutMs:
+				command.capability === "person.email" ? personEmailHttpTimeoutMs() : undefined,
 		});
 		const formatted = formatBody(response.text, response.contentType);
 		if (response.status >= 400) {
@@ -214,8 +224,18 @@ async function runBatch(
 			const parsedBody = parseJson(response.text);
 			io.stdout(redact(formatHumanResponseExtras(parsedBody), secrets));
 		}
+		if (command.capability === "person.email") {
+			worst = Math.max(worst, personEmailCapabilityExitCode(parseJson(response.text)));
+		}
 	}
 	return worst;
+}
+
+function capabilityExitCode(command: Command, body: unknown): number {
+	if (command.name === "person.email") {
+		return personEmailCapabilityExitCode(body);
+	}
+	return EXIT.ok;
 }
 
 function parseBatchRows(raw: string): Record<string, unknown>[] {

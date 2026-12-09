@@ -423,6 +423,37 @@ describe("buildRequest", () => {
 		});
 	});
 
+	it("maps person.email --max-wait-ms", () => {
+		const request = buildRequest(
+			{ name: "person.email" },
+			flags({
+				"first-name": "Ada",
+				"last-name": "Lovelace",
+				"company-domain": "example.com",
+				"max-wait-ms": "20000",
+			}),
+			loader,
+		);
+		assert.equal((request.body as { max_wait_ms?: number }).max_wait_ms, 20000);
+	});
+
+	it("rejects an out-of-range --max-wait-ms for person.email", () => {
+		assert.throws(
+			() =>
+				buildRequest(
+					{ name: "person.email" },
+					flags({
+						"first-name": "Ada",
+						"last-name": "Lovelace",
+						"company-domain": "example.com",
+						"max-wait-ms": "4999",
+					}),
+					loader,
+				),
+			{ message: /--max-wait-ms must be between 5000 and 30000/ },
+		);
+	});
+
 	it("rejects an out-of-range --max-chars", () => {
 		assert.throws(
 			() =>

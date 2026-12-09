@@ -47,6 +47,8 @@ export const EXIT = {
 	rateLimited: 4,
 	server: 5,
 	http: 6,
+	/** person.email: every vendor timed out — retry with a larger --max-wait-ms */
+	providerTimeout: 7,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];

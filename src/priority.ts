@@ -1,3 +1,4 @@
+import { formatPersonEmailStatusHint } from "./person-email";
 import { UsageError } from "./usage";
 
 export const PRIORITIES = ["speed", "balance", "accuracy", "coverage"] as const;
@@ -164,6 +165,7 @@ export function formatHumanResponseExtras(body: unknown): string {
 	return (
 		formatDecisionNotes(body) +
 		formatQualityFlagsWarning(body) +
+		formatPersonEmailStatusHint(body) +
 		formatOptionsHints(body) +
 		formatAgentGuidance(body) +
 		formatNextStepsHints(body)

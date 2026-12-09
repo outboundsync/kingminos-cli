@@ -499,6 +499,10 @@ export const COMMAND_REFS: readonly CommandRef[] = [
 			flag("last-name", "Last name, for the name route."),
 			flag("company-domain", "Company domain, for the name route."),
 			flag("linkedin-url", "The person's LinkedIn profile URL (the LinkedIn route)."),
+			flag(
+				"max-wait-ms",
+				"Vendor-call window in ms (5000–30000). Omit for the path default (12000 on speed/balance, 15000 on accuracy/coverage).",
+			),
 			...personTail({ cache: true, maxCredits: true }),
 		],
 	},

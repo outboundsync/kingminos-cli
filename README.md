@@ -57,6 +57,7 @@ Billing is for delivered answers. The CLI prints `usage.credits.spent` from the 
 | 4 | Rate limited or key/tenant budget (HTTP 429) |
 | 5 | Server error (HTTP 5xx) |
 | 6 | Other HTTP error |
+| 7 | `person email` only: `result.status` is `provider_timeout` (every vendor timed out; retry with a larger `--max-wait-ms`) |
 
 ## Examples
 
@@ -78,6 +79,7 @@ kingminos person title --email ada@example.com --company-domain example.com
 kingminos person name --email ada@example.com --path accuracy
 kingminos person b2b-social --email ada@example.com --priority balance
 kingminos person email --first-name Ada --last-name Lovelace --company-domain example.com --priority balance
+kingminos person email --first-name Ada --last-name Lovelace --company-domain example.com --max-wait-ms 20000
 kingminos email verify --email ada@example.com --priority accuracy
 ```
 

@@ -28,7 +28,7 @@ export KINGMINOS_API_KEY=osr_your_key_here
 
 Or pass `--token` on each command. `--token` overrides the env var. The CLI does not store or log your key. A bare key (no `Bearer`) is `401` `malformed`.
 
-Optional: override the API base URL (default `https://api.kingminos.com`) with `KINGMINOS_BASE_URL` or `--base-url`.
+Optional: override the API base URL (default `https://api.kingminos.com`) with `KINGMINOS_BASE_URL` or `--base-url`. It must use https, except for localhost.
 
 ## Tiers
 

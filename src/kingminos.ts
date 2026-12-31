@@ -57,7 +57,7 @@ export async function runCli(io: CliIo): Promise<number> {
 	try {
 		return await runCliUnsafe(io);
 	} catch (error) {
-		const secrets = collectSecrets(io);
+		const secrets = collectSecrets(io, rawFlags(io.argv));
 		if (error instanceof UsageError) {
 			io.stderr(`${redact(error.message, secrets)}\n`);
 			return EXIT.usage;
@@ -311,9 +311,24 @@ function helpTopic(topic: string): string {
 	}
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** The token is sent to this host, so it must use https. A local dev server may use http. */
 function resolveBaseUrl(flags: FlagMap, env: NodeJS.ProcessEnv): string {
 	const fromFlag = typeof flags["base-url"] === "string" ? flags["base-url"] : undefined;
 	const raw = fromFlag?.trim() || env[BASE_URL_ENV]?.trim() || DEFAULT_BASE_URL;
+	let url: URL;
+	try {
+		url = new URL(raw);
+	} catch {
+		throw new UsageError("the API base URL must be an absolute https URL");
+	}
+	if (
+		url.protocol !== "https:" &&
+		!(url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname))
+	) {
+		throw new UsageError("the API base URL must use https (http is allowed only for localhost)");
+	}
 	return raw.replace(/\/+$/, "");
 }
 
@@ -329,6 +344,19 @@ function requireToken(flags: FlagMap, env: NodeJS.ProcessEnv): string {
 		throw new UsageError(`missing tenant Bearer: set ${TOKEN_ENV} or pass --token`);
 	}
 	return token;
+}
+
+/** Secret flag values straight from argv, for errors thrown before or while flags are parsed. */
+function rawFlags(argv: string[]): FlagMap {
+	const flags: FlagMap = {};
+	argv.forEach((arg, i) => {
+		const match = /^--(token|api-key|client-secret)(?:=([\s\S]*))?$/.exec(arg);
+		const value = match?.[2] ?? argv[i + 1];
+		if (match?.[1] && value !== undefined) {
+			flags[match[1]] = value;
+		}
+	});
+	return flags;
 }
 
 function collectSecrets(io: CliIo, flags?: FlagMap): string[] {

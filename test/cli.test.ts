@@ -572,4 +572,18 @@ describe("secrets in error messages", () => {
 			assert.doesNotMatch(unparsed.stdout + unparsed.stderr, /s3cret/);
 		}
 	});
+
+	it("redacts every spelling the parser accepts, and repeated flags", async () => {
+		for (const args of [
+			["-- token", "s3cret-one"],
+			["--token =s3cret-one"],
+			["--token", "s3cret-one", "--token", "s3cret-two"],
+			["--api-key=s3cret-one", "--api-key=s3cret-two"],
+		]) {
+			const out = await run({ argv: ["health", "a", "b", "s3cret-one", "s3cret-one", ...args] });
+			assert.equal(out.code, EXIT.usage);
+			assert.match(out.stderr, /\[redacted\]/);
+			assert.doesNotMatch(out.stdout + out.stderr, /s3cret-one/);
+		}
+	});
 });

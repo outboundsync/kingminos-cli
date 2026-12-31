@@ -57,7 +57,7 @@ export async function runCli(io: CliIo): Promise<number> {
 	try {
 		return await runCliUnsafe(io);
 	} catch (error) {
-		const secrets = collectSecrets(io, rawFlags(io.argv));
+		const secrets = collectSecrets(io);
 		if (error instanceof UsageError) {
 			io.stderr(`${redact(error.message, secrets)}\n`);
 			return EXIT.usage;
@@ -108,7 +108,7 @@ async function runCliUnsafe(io: CliIo): Promise<number> {
 		timeoutMs: command.name === "person.email" ? personEmailHttpTimeoutMs() : undefined,
 	});
 	const formatted = formatBody(response.text, response.contentType);
-	const secrets = collectSecrets(io, parsed.flags);
+	const secrets = collectSecrets(io);
 	const asJson = flagBool(parsed.flags, "json") === true;
 	if (response.status >= 400) {
 		return writeHttpError(io, response.status, response.text, formatted, secrets, asJson);
@@ -182,7 +182,7 @@ async function runBatch(
 	}
 	const token = requireToken(flags, io.env);
 	const baseUrl = resolveBaseUrl(flags, io.env);
-	const secrets = collectSecrets(io, flags);
+	const secrets = collectSecrets(io);
 	const asJson = flagBool(flags, "json") === true;
 	let worst: number = EXIT.ok;
 	for (const [index, row] of rows.entries()) {
@@ -346,20 +346,23 @@ function requireToken(flags: FlagMap, env: NodeJS.ProcessEnv): string {
 	return token;
 }
 
-/** Secret flag values straight from argv, for errors thrown before or while flags are parsed. */
-function rawFlags(argv: string[]): FlagMap {
-	const flags: FlagMap = {};
-	argv.forEach((arg, i) => {
-		const match = /^--(token|api-key|client-secret)(?:=([\s\S]*))?$/.exec(arg);
-		const value = match?.[2] ?? argv[i + 1];
-		if (match?.[1] && value !== undefined) {
-			flags[match[1]] = value;
+const SECRET_FLAGS = new Set(["token", "api-key", "client-secret"]);
+
+/** Every secret flag value in argv, repeats included. Works when the flags cannot be parsed. */
+function argvSecrets(argv: string[]): string[] {
+	return argv.flatMap((arg, i) => {
+		if (!arg.startsWith("--")) {
+			return [];
 		}
+		const eq = arg.indexOf("=");
+		// `parseArgv` trims flag names, so `-- token` and `--token =x` count too.
+		const name = (eq === -1 ? arg.slice(2) : arg.slice(2, eq)).trim();
+		const value = eq === -1 ? argv[i + 1] : arg.slice(eq + 1);
+		return SECRET_FLAGS.has(name) && value !== undefined ? [value] : [];
 	});
-	return flags;
 }
 
-function collectSecrets(io: CliIo, flags?: FlagMap): string[] {
+function collectSecrets(io: CliIo): string[] {
 	const secrets: string[] = [];
 	const push = (value: string | undefined) => {
 		const trimmed = value?.trim();
@@ -368,16 +371,11 @@ function collectSecrets(io: CliIo, flags?: FlagMap): string[] {
 		}
 	};
 	push(io.env[TOKEN_ENV]);
-	if (typeof flags?.token === "string") {
-		push(flags.token);
+	for (const value of argvSecrets(io.argv)) {
+		push(value);
 	}
-	if (typeof flags?.["api-key"] === "string") {
-		push(flags["api-key"]);
-	}
-	if (typeof flags?.["client-secret"] === "string") {
-		push(flags["client-secret"]);
-	}
-	return secrets;
+	// Longest first, so a secret that starts with another one is hidden whole.
+	return secrets.sort((a, b) => b.length - a.length);
 }
 
 function redact(text: string, secrets: string[]): string {

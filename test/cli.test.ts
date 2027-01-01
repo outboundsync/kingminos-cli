@@ -533,3 +533,57 @@ describe("pricing", () => {
 		assert.equal(new Headers(result.calls[0]?.headers).get("authorization"), null);
 	});
 });
+
+describe("API base URL", () => {
+	it("refuses to send the token over plain http", async () => {
+		for (const base of ["http://api.kingminos.com", "ftp://api.kingminos.com", "api.kingminos.com"]) {
+			const out = await run({ argv: ["health", "--base-url", base] });
+			assert.equal(out.code, EXIT.usage, base);
+			assert.match(out.stderr, /https/);
+			assert.deepEqual(out.calls, []);
+		}
+		const fromEnv = await run({
+			argv: ["health"],
+			env: { KINGMINOS_API_KEY: "osr_test", KINGMINOS_BASE_URL: "http://localhost.example.com" },
+		});
+		assert.equal(fromEnv.code, EXIT.usage);
+		assert.deepEqual(fromEnv.calls, []);
+	});
+
+	it("accepts https, and http for a local dev server", async () => {
+		for (const base of ["https://staging.example.com/", "http://localhost:8790", "http://127.0.0.1:8790"]) {
+			const out = await run({ argv: ["health", "--base-url", base] });
+			assert.equal(out.code, 0, out.stderr);
+			assert.equal(new URL(out.calls[0]?.url ?? "").origin, new URL(base).origin);
+		}
+	});
+});
+
+describe("secrets in error messages", () => {
+	it("redacts secret flags, also when the flags cannot be parsed", async () => {
+		for (const flag of ["--token", "--api-key", "--client-secret"]) {
+			for (const secret of [[flag, "s3cret-value"], [`${flag}=s3cret-value`]]) {
+				const out = await run({ argv: ["health", "a", "b", "s3cret-value", "s3cret-value", ...secret] });
+				assert.equal(out.code, EXIT.usage);
+				assert.match(out.stderr, /\[redacted\]/);
+				assert.doesNotMatch(out.stdout + out.stderr, /s3cret/);
+			}
+			const unparsed = await run({ argv: [flag, "s3cret-value", "-s3cret-value"] });
+			assert.doesNotMatch(unparsed.stdout + unparsed.stderr, /s3cret/);
+		}
+	});
+
+	it("redacts every spelling the parser accepts, and repeated flags", async () => {
+		for (const args of [
+			["-- token", "s3cret-one"],
+			["--token =s3cret-one"],
+			["--token", "s3cret-one", "--token", "s3cret-two"],
+			["--api-key=s3cret-one", "--api-key=s3cret-two"],
+		]) {
+			const out = await run({ argv: ["health", "a", "b", "s3cret-one", "s3cret-one", ...args] });
+			assert.equal(out.code, EXIT.usage);
+			assert.match(out.stderr, /\[redacted\]/);
+			assert.doesNotMatch(out.stdout + out.stderr, /s3cret-one/);
+		}
+	});
+});
